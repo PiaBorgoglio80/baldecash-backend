@@ -1,197 +1,87 @@
-# Baldecash — Backend (NestJS + TypeORM + MySQL)
+# Baldecash | Backend
 
-API de usuarios con **login JWT**, **roles (ADMIN/REVIEWER)**, CRUD con **soft-delete**, validaciones y **Swagger**.
+API REST desarrollada como evaluación técnica para un sistema de gestión de usuarios. Implementa autenticación, autorización por roles, validación de entradas y borrado lógico.
 
-## 🧱 Stack
-- NestJS + TypeScript
-- TypeORM (MySQL/MariaDB)
-- Passport JWT
-- class-validator / class-transformer
-- Swagger (OpenAPI) en `/docs`
+**Frontend complementario:** [baldecash-frontend](https://github.com/PiaBorgoglio80/baldecash-frontend)
 
----
+## Stack
 
-## ✅ Requisitos
-- Node 18+
-- MySQL/MariaDB (en Windows se probó con **XAMPP**)
-- npm
+NestJS 11 · TypeScript · TypeORM · MySQL · Passport JWT · Swagger/OpenAPI · Jest.
 
----
+## Funcionalidades
 
-## ⚙️ Variables de entorno
-Crear un archivo **`.env`** en `backend/`:
+- Inicio de sesión mediante JWT.
+- Roles ADMIN (gestión) y REVIEWER (consulta).
+- Listado, creación, edición y eliminación lógica de usuarios.
+- Validaciones globales mediante ValidationPipe y DTOs.
+- Migraciones de base de datos y datos ficticios de prueba mediante Faker.
+- Documentación interactiva Swagger en `/api`.
 
-```env
+## Ejecución local
+
+Requisitos: Node.js 20 o posterior, npm y MySQL/MariaDB.
+
+1. Clonar el repositorio e instalar dependencias.
+
+```bash
+git clone https://github.com/PiaBorgoglio80/baldecash-backend.git
+cd baldecash-backend
+npm install
+```
+
+2. Crear una base local vacía llamada `baldecash` y un archivo `.env` en la raíz.
+
+```dotenv
 PORT=3000
-
 DB_HOST=127.0.0.1
 DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=
+DB_USER=tu_usuario_local
+DB_PASSWORD=tu_contraseña_local
 DB_NAME=baldecash
-
-JWT_SECRET=supersecret_cambia_esto
+JWT_SECRET=reemplazar_por_un_secreto_aleatorio_local
 JWT_EXPIRES=24h
+```
 
-🚀 Puesta en marcha
+3. Aplicar migraciones y, opcionalmente, cargar datos ficticios en una base de desarrollo vacía. Consultar `src/seeds/seed.ts` para las cuentas de demostración. No usar estas credenciales ni datos de prueba en producción.
 
-1-Instalar dependencias
-
-npm install
-
-2- Crear base de datos (si no existe)
-
-CREATE DATABASE IF NOT EXISTS baldecash
-  CHARACTER SET utf8mb4
-  COLLATE utf8mb4_unicode_ci;
-
-3-Ejecutar migraciones
-
-npm run typeorm -- migration:run -d src/data-source.ts
-
-4-Levantar el servidor
-
+```bash
+npm run db:migrate
+npm run seed
 npm run start:dev
+```
 
-
-API: http://localhost:3000
-
+API: http://localhost:3000  
 Swagger: http://localhost:3000/api
 
-CORS: para el front en http://localhost:5173.
-Si hace falta habilitarlo manualmente en main:
+Para ejecutar el frontend en otro puerto, el backend necesita habilitar CORS para ese origen local. La configuración actual de `src/main.ts` no lo habilita; puede ajustarse localmente con `app.enableCors({ origin: 'http://localhost:5173' })` antes de escuchar peticiones.
 
-app.enableCors({ origin: ['http://localhost:5173'] });
+## Endpoints
 
+| Método | Ruta | Acceso |
+| --- | --- | --- |
+| POST | /auth/login | Público |
+| GET | /users | ADMIN, REVIEWER |
+| POST | /users | ADMIN |
+| PUT | /users/:id | ADMIN |
+| DELETE | /users/:id | ADMIN |
 
-🔐 Autenticación
+En Swagger, autenticarse con el token devuelto por el login mediante **Authorize**.
 
-POST /auth/login
-Body:
+## Comandos de desarrollo
 
-{ "email": "admin@baldecash.test", "password": "Admin123!" }
-
-
-Respuesta:
-
-{ "access_token": "JWT...", "user": { "id": 2, "role": "ADMIN", ... } }
-
-
-En Swagger, clic en Authorize y pegar: Bearer <access_token>.
-
-Roles:
-
-ADMIN → listar, crear, editar y eliminar usuarios.
-
-REVIEWER → solo listar.
-
-
-👤 Endpoints principales (protegidos con JWT + roles)
-
-GET /users – Listar (ADMIN/REVIEWER)
-
-POST /users – Crear (solo ADMIN)
-
-PUT /users/:id – Editar (solo ADMIN)
-
-DELETE /users/:id – Borrado lógico (solo ADMIN)
-
-Los listados ocultan campos sensibles y excluyen registros borrados lógicamente.
-
-
-🧪 Pruebas rápidas con curl
-
-Login (ADMIN):
-
-curl -X POST http://localhost:3000/auth/login \
-  -H "Content-Type: application/json" \
-  -d '{"email":"admin@baldecash.test","password":"Admin123!"}'
-
-
-Listar usuarios (con token):
-
-curl http://localhost:3000/users \
-  -H "Authorization: Bearer TU_TOKEN"
-
-
-Crear usuario (solo ADMIN):
-
-curl -X POST http://localhost:3000/users \
-  -H "Authorization: Bearer TU_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"firstName":"Pru","lastName":"Eba","email":"prueba.api@example.com","password":"Password123!","role":"REVIEWER"}'
-
-
-Editar (solo ADMIN):
-
-curl -X PUT http://localhost:3000/users/ID \
-  -H "Authorization: Bearer TU_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"lastName":"Editado"}'
-
-
-Eliminar (soft delete, solo ADMIN):
-
-curl -X DELETE http://localhost:3000/users/ID \
-  -H "Authorization: Bearer TU_TOKEN"
-
-
-  🧠 Decisiones de diseño
-
-Validaciones globales (ValidationPipe) con whitelist, forbidNonWhitelisted, transform.
-
-Autorización: AuthGuard('jwt') + RolesGuard con decorador @Roles.
-
-Soft delete: DELETE /users/:id marca deletedAt y excluye del listado/login.
-
-Swagger: docs de endpoints/DTOs y @ApiBearerAuth() para usar el token.
-
-Middleware de protección extra que exige header Authorization (además de los guards).
-
-Mailer: servicio en modo stub (no envía mails reales para simplificar la prueba).
-
-
-🧰 Scripts útiles
-# ejecutar en dev
-npm run start:dev
-
-# build
+```bash
 npm run build
+npm test
+npm run test:cov
+npm run test:e2e
+```
 
-# TypeORM CLI
-npm run typeorm -- -h
+Los scripts están incluidos en el proyecto; su disponibilidad no implica que todas las pruebas hayan sido verificadas recientemente.
 
-# migraciones
-npm run typeorm -- migration:run -d src/data-source.ts
-npm run typeorm -- migration:revert -d src/data-source.ts
-npm run typeorm -- migration:create src/migrations/manual
+## Decisiones de implementación
 
+Se utilizan guards de autenticación y permisos, contraseñas hasheadas, DTOs para validar entradas, migraciones para la evolución del esquema y soft delete para conservar registros sin mostrarlos como activos. El servicio de correo es un stub de la evaluación.
 
-🆘 Troubleshooting
+## Alcance
 
-ECONNREFUSED 127.0.0.1:3306 → encendé MySQL/MariaDB (en XAMPP: botón Start en MySQL).
-
-Access denied for user ''@'localhost' → revisá DB_USER/DB_PASSWORD en .env.
-
-401 en endpoints → el token venció o falta header. Volvé a loguear y usá Authorization: Bearer <token>.
-
-Swagger sin auth → clic Authorize y pegá Bearer <token> completo.
-
-
-📄 Licencia
-Uso exclusivo para evaluación técnica.
-
-
-
-### `.env.example` (opcional, como archivo aparte)
-Pega este archivo en `backend/.env.example`:
-
-```env
-PORT=3000
-DB_HOST=127.0.0.1
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=
-DB_NAME=baldecash
-JWT_SECRET=supersecret_cambia_esto
-JWT_EXPIRES=24h
+Proyecto de evaluación técnica, no un sistema de producción. Uso exclusivo para evaluación técnica.
